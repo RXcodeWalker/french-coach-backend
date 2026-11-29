@@ -24,7 +24,16 @@ that references it. The main repo's git history is no safety net here.
 - A guest's id and slowapi's address bucket come from `lib/guest.py`'s `client_ip`: the X-Forwarded-For entry
   `TRUSTED_PROXY_HOPS` (default 1) places from the right, never the first hop (the caller writes it). slowapi
   keys on the verified user id first (`main._rate_limit_key`).
-- Every Groq/Gemini model ID, Whisper included, comes from `lib/model_config.py` (env var with a fallback
+- **Text chat goes through `lib/chat_client.py`, never a raw `AsyncGroq`/`AsyncOpenAI` built at a call site.**
+  With `FEATHERLESS_API_KEY` set, `main.get_groq()` (and `exam_controller._get_groq()`) return a `ChatRouter`:
+  Groq first by default, Featherless when Groq can't serve (`should_fall_back`: 429/413/auth/credits/5xx/network,
+  never an ordinary 400); `CHAT_PROVIDER=featherless` flips the order, `groq` turns Featherless off. Each provider
+  sends its own model and reasoning effort, so call sites keep passing `GROQ_MODEL`. The `groq` names
+  (`get_groq`, `_call_groq`, the frontend's `'groq'` engine) now mean that chat slot; `modelUsed` says which
+  provider answered (`chat_client.served_label`). `.audio` is always Groq Whisper (Featherless has no STT).
+  Featherless is ~145 tokens/s (9-20 s per full feedback): keep `AI_PROVIDER_TIMEOUT_SEC` (40) below the main
+  repo's `ENGINE_TIMEOUT_MS.groq` (45 s). Specs: `tests/test_chat_client.py`.
+- Every Groq/Gemini/Featherless model ID, Whisper included, comes from `lib/model_config.py` (env var with a fallback
   default there, nowhere else): `GROQ_WHISPER_MODEL` (default `whisper-large-v3`) is what
   `main._groq_whisper` sends, so never put a literal model string in a call site. `/api/transcribe`
   charges a quota feature chosen by its `purpose` form field (`learn` → `learn_transcribe`,

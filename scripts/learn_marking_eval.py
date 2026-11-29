@@ -231,7 +231,7 @@ async def call_groq(prompt: str, depth: str, kind: str = "feedback") -> Provider
     main = _main()
     groq = main.get_groq()
     if not groq:
-        raise SystemExit("GROQ_API_KEY is not set.")
+        raise SystemExit("Neither FEATHERLESS_API_KEY nor GROQ_API_KEY is set.")
     kwargs = main._groq_ladder_check_kwargs(prompt) if kind == "check" else main._groq_feedback_kwargs(prompt, depth)
     try:
         resp = await asyncio.wait_for(groq.chat.completions.create(**kwargs), timeout=PROVIDER_TIMEOUT_SEC)
@@ -255,7 +255,8 @@ async def call_groq(prompt: str, depth: str, kind: str = "feedback") -> Provider
             "totalTokens": getattr(usage, "total_tokens", None),
         },
         finish_reason=getattr(choice, "finish_reason", None),
-        model=f"groq/{getattr(resp, 'model', None) or main.GROQ_MODEL}",
+        # "featherless/..." or "groq/..." (a Groq fallback reply is labelled Groq).
+        model=f"{main._chat_client.served_by(resp)}/{getattr(resp, 'model', None) or main.GROQ_MODEL}",
     )
 
 

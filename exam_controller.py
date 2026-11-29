@@ -23,6 +23,7 @@ from pydantic import BaseModel
 
 from lib.auth import verify_supabase_jwt
 from lib.guest import verify_user_or_guest
+from lib.chat_client import build_chat_client
 from lib.model_config import GROQ_MODEL, groq_reasoning_kwargs, groq_token_budget
 
 load_dotenv()
@@ -34,16 +35,17 @@ router = APIRouter(prefix="/api/exam", tags=["exam"])
 # ── AI client helpers (independent from main.py to avoid circular imports) ────
 
 _GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+_FEATHERLESS_API_KEY = os.getenv("FEATHERLESS_API_KEY", "").strip()
 
 _groq_client: Any = None
 
 
 def _get_groq() -> Any:
+    """The chat client: Featherless first, Groq backup (lib/chat_client.py)."""
     global _groq_client
-    if _groq_client is None and _GROQ_API_KEY:
-        from groq import AsyncGroq
-
-        _groq_client = AsyncGroq(api_key=_GROQ_API_KEY)
+    if _groq_client is None and (_GROQ_API_KEY or _FEATHERLESS_API_KEY):
+        # groq_max_retries=2 is the Groq SDK default this module always ran with.
+        _groq_client = build_chat_client(_FEATHERLESS_API_KEY, _GROQ_API_KEY, groq_max_retries=2)
     return _groq_client
 
 

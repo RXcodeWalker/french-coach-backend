@@ -1,4 +1,4 @@
-"""Provider model IDs and reasoning settings, shared by every module that calls Groq/Gemini.
+"""Provider model IDs and reasoning settings, shared by every module that calls Featherless/Groq/Gemini.
 
 One definition on purpose: exam_controller.py and scenario_generator.py used to
 carry their own fallback defaults (llama-3.3-70b-versatile / gemini-2.0-flash).
@@ -23,6 +23,24 @@ GROQ_WHISPER_MODEL = os.getenv("GROQ_WHISPER_MODEL", "whisper-large-v3").strip()
 # "" when GROQ_MODEL is a non-reasoning model, which would reject the parameter.
 GROQ_REASONING_EFFORT = os.getenv("GROQ_REASONING_EFFORT", "low").strip()
 GROQ_REASONING_TOKEN_RESERVE = int(os.getenv("GROQ_REASONING_TOKEN_RESERVE", "512"))
+
+
+# ── Featherless (chat completions; lib/chat_client.py) ───────────────────────
+# Pay-as-you-go, OpenAI-compatible. With FEATHERLESS_API_KEY set, text chat calls can be served
+# by Featherless (order: CHAT_PROVIDER below); Whisper always stays on Groq (Featherless has no
+# speech-to-text). The default is the same gpt-oss-120b the app ran on Groq ($0.15 in /
+# $0.60 out per 1M tokens, 131k context on 2026-11-29), so prompts and token budgets carry over.
+FEATHERLESS_MODEL = os.getenv("FEATHERLESS_MODEL", "openai/gpt-oss-120b").strip()
+FEATHERLESS_BASE_URL = os.getenv("FEATHERLESS_BASE_URL", "https://api.featherless.ai/v1").strip()
+# "" when FEATHERLESS_MODEL is a non-reasoning model. Defaults to Groq's setting (same model).
+FEATHERLESS_REASONING_EFFORT = os.getenv("FEATHERLESS_REASONING_EFFORT", GROQ_REASONING_EFFORT).strip()
+FEATHERLESS_TIMEOUT_SEC = float(os.getenv("FEATHERLESS_TIMEOUT_SEC", "60"))
+# Which chat provider goes first when both keys are set (lib/chat_client.chat_order):
+# "" / "groq-first" (default) Groq first, Featherless backup; "featherless" Featherless first,
+# Groq backup; "groq" Groq only (an instant rollback that leaves the Featherless key in place).
+CHAT_PROVIDER = os.getenv("CHAT_PROVIDER", "").strip().lower()
+# Featherless asks integrations to identify themselves (HTTP-Referer + X-Title).
+APP_ORIGIN = os.getenv("APP_ORIGIN", "").strip()
 
 
 def groq_reasoning_kwargs() -> dict[str, Any]:

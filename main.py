@@ -120,6 +120,9 @@ from lib import learn_ladder as _learn_ladder
 
 # ── Config ────────────────────────────────────────────────────────────────────
 GROQ_API_KEY        = os.getenv("GROQ_API_KEY", "").strip()
+# Featherless (pay-as-you-go) is Groq's partner for text chat: each serves when the other
+# can't (order: CHAT_PROVIDER). Groq still does all Whisper transcription. lib/chat_client.py.
+FEATHERLESS_API_KEY = os.getenv("FEATHERLESS_API_KEY", "").strip()
 GEMINI_API_KEY      = os.getenv("GEMINI_API_KEY", "").strip()
 # The free tier returns 429 with `limit: 0` for gemini-2.0-flash / -flash-lite
 # (not available to new keys), and gemini-1.5-flash / gemini-2.5-flash-lite /
@@ -198,18 +201,36 @@ CORS_ORIGINS = [
     if o.strip()
 ]
 
-# ── Groq lazy init ────────────────────────────────────────────────────────────
+# ── Chat client lazy init (Groq + Featherless, each the other's backup) ─────────
+# The `groq` names (get_groq, _call_groq, _stream_groq, the "groq" engine slot the
+# frontend asks for) predate Featherless and are kept: they now mean "the open-model
+# chat provider". With FEATHERLESS_API_KEY set, get_groq() returns a ChatRouter that
+# sends each chat call to the first provider and re-sends it to the other only when
+# the first cannot serve it; `.audio` on it is still Groq Whisper. Without the key it
+# is the plain Groq SDK client, as before. The SDKs' hidden retries are off (max_retries=0):
+# they ran under our retry layer and pushed one answer past the browser's 15 s limit.
+from lib import chat_client as _chat_client
+
 _groq_client = None
 
 def get_groq():
     global _groq_client
-    if _groq_client is None and GROQ_API_KEY:
-        from groq import AsyncGroq
-        # max_retries=0: the SDK's own hidden retries (4 s, then 11 s) ran under our
-        # retry layer and pushed one answer past the browser's 15 s limit. All retrying
-        # now happens in _run_with_retries, where it is capped and logged.
-        _groq_client = AsyncGroq(api_key=GROQ_API_KEY, max_retries=0)
+    if _groq_client is None and (GROQ_API_KEY or FEATHERLESS_API_KEY):
+        _groq_client = _chat_client.build_chat_client(FEATHERLESS_API_KEY, GROQ_API_KEY)
     return _groq_client
+
+
+def _chat_configured() -> bool:
+    """A text chat provider (Featherless or Groq) is configured. Whisper needs GROQ_API_KEY."""
+    return bool(FEATHERLESS_API_KEY or GROQ_API_KEY)
+
+
+def _chat_name() -> str:
+    """'<provider>/<model>' of the provider a chat call goes to first (logs, error records)."""
+    order = _chat_client.chat_order(FEATHERLESS_API_KEY, GROQ_API_KEY)
+    if order and order[0] == _chat_client.FEATHERLESS:
+        return f"featherless/{_model_config.FEATHERLESS_MODEL}"
+    return f"groq/{GROQ_MODEL}"
 
 def _groq_reasoning_kwargs() -> dict[str, Any]:
     """Extra chat-completion params for a reasoning GROQ_MODEL; empty otherwise."""
@@ -673,6 +694,10 @@ async def health() -> dict[str, Any]:
         "local_whisper_enabled": LOCAL_WHISPER_ENABLED,
         "db_connected": db_ok,
         "groq_configured": bool(GROQ_API_KEY),
+        "featherless_configured": bool(FEATHERLESS_API_KEY),
+        # Which provider text chat tries first. "groq" above is the chat status: Featherless's
+        # own when it is configured (see _probe_groq), else Groq's.
+        "chat_provider": _chat_name().split("/", 1)[0] if _chat_configured() else "none",
         "gemini_configured": bool(GEMINI_API_KEY),
         "azure_speech_configured": bool(os.getenv("AZURE_SPEECH_KEY")) and bool(os.getenv("AZURE_SPEECH_REGION")),
     }
@@ -2618,7 +2643,7 @@ async def _call_groq_ladder_check(prompt: str) -> dict[str, Any]:
     async def operation() -> dict[str, Any]:
         resp = await groq.chat.completions.create(**_groq_ladder_check_kwargs(prompt))
         result = extract_json(resp.choices[0].message.content)
-        result["modelUsed"] = f"groq/{GROQ_MODEL}"
+        result["modelUsed"] = _chat_client.served_label(resp)
         return result
 
     # One attempt with room to wait: the checklist follows the feedback call within
@@ -2627,7 +2652,7 @@ async def _call_groq_ladder_check(prompt: str) -> dict[str, Any]:
     # which the default 25 s timeout cut off. The frontend's /v3 budget adds the
     # same 60 s (apiClient.ts LADDER_CHECK_GRACE_MS); the stream has no client timeout.
     return await _run_with_retries(
-        f"groq/{GROQ_MODEL} ladder-check", operation, attempts=1, timeout_sec=LADDER_CHECK_TIMEOUT_SEC,
+        f"{_chat_name()} ladder-check", operation, attempts=1, timeout_sec=LADDER_CHECK_TIMEOUT_SEC,
     )
 
 
@@ -2663,7 +2688,7 @@ async def call_ladder_check(req: FeedbackRequest, fb: dict[str, Any]) -> dict[st
         return run
 
     providers = {
-        "groq": (f"groq/{GROQ_MODEL}", checked(lambda: _call_groq_ladder_check(prompt))),
+        "groq": (_chat_name(), checked(lambda: _call_groq_ladder_check(prompt))),
         "gemini": (f"gemini/{GEMINI_MODEL}", checked(lambda: _call_gemini_ladder_check(prompt))),
     }
     # Learn marking is Groq-only: Gemini's free daily quota is kept for exam mode.
@@ -2854,7 +2879,10 @@ def extract_json(text: str) -> dict[str, Any]:
     return json.loads(text[start:end + 1])
 
 
-AI_PROVIDER_TIMEOUT_SEC = float(os.getenv("AI_PROVIDER_TIMEOUT_SEC", "25"))
+# 40 (was 25): Featherless runs gpt-oss-120b at ~145 tokens/s, so a full feedback takes
+# 9-20 s there (2026-11-29). The frontend's budget for this engine (apiClient.ts
+# ENGINE_TIMEOUT_MS.groq, 45 s) must stay above this one.
+AI_PROVIDER_TIMEOUT_SEC = float(os.getenv("AI_PROVIDER_TIMEOUT_SEC", "40"))
 AI_PROVIDER_RETRIES = int(os.getenv("AI_PROVIDER_RETRIES", "2"))
 _RETRY_DELAYS = (1.0, 2.0)  # seconds for retry 1 and retry 2
 
@@ -2903,11 +2931,26 @@ def _is_groq_json_validate_failed(exc: Exception) -> bool:
 
 def _is_retryable(exc: Exception) -> bool:
     """True for transient 429/503 errors that merit a retry."""
+    if isinstance(exc, json.JSONDecodeError):
+        # A reply that is not valid JSON is a bad sample, like Groq's json_validate_failed
+        # below: Featherless returns it as a 200 instead of a 400 (seen once in ~15 runs on
+        # 2026-11-29), so it gets the same one resample.
+        return True
     try:
         from google.api_core.exceptions import ResourceExhausted, ServiceUnavailable
         if isinstance(exc, ResourceExhausted):
             return not _is_daily_quota_exhausted(exc)
         if isinstance(exc, ServiceUnavailable):
+            return True
+    except ImportError:
+        pass
+    try:
+        import openai as _openai  # Featherless (lib/chat_client.py)
+        if isinstance(exc, _openai.RateLimitError):
+            return True
+        if isinstance(exc, _openai.APIStatusError) and getattr(exc, "status_code", None) == 503:
+            return True
+        if isinstance(exc, _openai.APIConnectionError):
             return True
     except ImportError:
         pass
@@ -3007,11 +3050,28 @@ def _metric_float(value: Any, default: float | None = None) -> float | None:
 
 # ── Provider health probes ────────────────────────────────────────────────────
 async def _probe_groq() -> str:
-    """Returns 'ok' | 'degraded' | 'not_configured'. Never raises."""
-    if not GROQ_API_KEY:
+    """The chat provider's status: 'ok' | 'degraded' | 'not_configured'. Never raises.
+
+    With Featherless configured it probes Featherless alone (no Groq hand-over): it is
+    the provider with capacity, and the one that stops when its credit balance runs
+    out, so that shows here instead of being hidden by a Groq answer. Featherless
+    answers a 1-token request with a 500, so its probe asks for 16."""
+    if not _chat_configured():
         return "not_configured"
     try:
         groq = get_groq()
+        featherless = groq.featherless if isinstance(groq, _chat_client.ChatRouter) else None
+        if featherless is not None:
+            await asyncio.wait_for(
+                featherless.create({
+                    "model": GROQ_MODEL,
+                    "messages": [{"role": "user", "content": "Hi"}],
+                    "max_tokens": 16,
+                    **_groq_reasoning_kwargs(),
+                }),
+                timeout=5.0,
+            )
+            return "ok"
         await asyncio.wait_for(
             groq.chat.completions.create(
                 model=GROQ_MODEL,
@@ -3091,10 +3151,10 @@ async def _call_groq(prompt: str, depth: FeedbackDepth = "standard") -> dict[str
     async def operation() -> dict[str, Any]:
         resp = await groq.chat.completions.create(**_groq_feedback_kwargs(prompt, depth))
         result = extract_json(resp.choices[0].message.content)
-        result["modelUsed"] = f"groq/{GROQ_MODEL}"
+        result["modelUsed"] = _chat_client.served_label(resp)
         return result
 
-    return await _run_with_retries(f"groq/{GROQ_MODEL}", operation)
+    return await _run_with_retries(_chat_name(), operation)
 
 
 # ── Streaming Groq + section detector ────────────────────────────────────────
@@ -3336,7 +3396,7 @@ async def _stream_groq(
                 await on_section(event_type, data)
 
     result = extract_json(buffer)
-    result["modelUsed"] = f"groq/{GROQ_MODEL}"
+    result["modelUsed"] = _chat_client.served_label(stream)
     return result
 
 
@@ -3438,7 +3498,7 @@ async def call_ai_feedback(
 
     providers: dict[str, tuple[str, Any]] = {
         "gemini": (gemini_name, _call_gemini_either),
-        "groq": (f"groq/{GROQ_MODEL}", lambda: _call_groq(prompt, depth)),
+        "groq": (_chat_name(), lambda: _call_groq(prompt, depth)),
     }
 
     # Honour the client's engine preference. Without this the chain was always
@@ -3696,7 +3756,7 @@ async def _call_groq_examiner(prompt: str, max_tokens: int) -> dict[str, Any]:
         )
         return extract_json(resp.choices[0].message.content)
 
-    return await _run_with_retries(f"groq/{GROQ_MODEL}-examiner", operation)
+    return await _run_with_retries(f"{_chat_name()}-examiner", operation)
 
 
 async def _call_gemini_examiner(prompt: str, max_tokens: int) -> dict[str, Any]:
@@ -4024,7 +4084,8 @@ def _feedback_provider_name(payload: dict[str, Any]) -> str:
 
     if model_used.startswith("gemini/") or "gemini" in source:
         return "gemini"
-    if model_used.startswith("groq/") or "groq" in source:
+    # "featherless/..." is the same engine slot as Groq ("groq" in the frontend's AIEngine).
+    if model_used.startswith(("groq/", "featherless/")) or "groq" in source or "featherless" in source:
         return "groq"
     if model_used.startswith("offline/") or "offline" in source or payload.get("providerStatus") == "offline_fallback":
         return "offline"
@@ -4833,7 +4894,7 @@ async def feedback_stream(request: Request, authorization: str | None = Header(N
                 yield json.dumps({"type": "status", "data": {"phase": "generating"}}) + "\n"
 
                 # ── determine if we can stream (Groq only) ───────────────────
-                use_groq_stream = bool(GROQ_API_KEY and get_groq())
+                use_groq_stream = bool(_chat_configured() and get_groq())
 
                 if use_groq_stream:
                     section_queue: asyncio.Queue = asyncio.Queue()

@@ -64,12 +64,13 @@ async def generate_scenario(user_description: str) -> Dict[str, Any]:
     """Generates a structured roleplay scenario, falling back from Groq to Gemini."""
     prompt = f"User Description: {user_description}\n\nGenerate the structured JSON scenario following the system instructions."
     
-    # 1. Try Groq - usually very fast and generous quota
+    # 1. Try the chat provider (Featherless first, Groq backup; lib/chat_client.py)
     groq_key = os.getenv("GROQ_API_KEY", "").strip()
-    if groq_key:
+    featherless_key = os.getenv("FEATHERLESS_API_KEY", "").strip()
+    if groq_key or featherless_key:
         try:
-            from groq import AsyncGroq
-            client = AsyncGroq(api_key=groq_key)
+            from lib.chat_client import build_chat_client
+            client = build_chat_client(featherless_key, groq_key, groq_max_retries=2)
             resp = await client.chat.completions.create(
                 model=GROQ_MODEL,
                 messages=[

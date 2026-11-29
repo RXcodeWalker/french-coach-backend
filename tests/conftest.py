@@ -32,7 +32,7 @@ def _no_real_ai_providers(monkeypatch):
     main = sys.modules.get("main")
     if main is None:
         return
-    for name, value in (("GROQ_API_KEY", ""), ("GEMINI_API_KEY", ""), ("_groq_client", None),
+    for name, value in (("GROQ_API_KEY", ""), ("FEATHERLESS_API_KEY", ""), ("GEMINI_API_KEY", ""), ("_groq_client", None),
                         ("_gemini_model", None), ("_gemini_ladder_check_model", None),
                         ("_gemini_multimodal_model", None), ("_gemini_examiner_model", None)):
         if hasattr(main, name):

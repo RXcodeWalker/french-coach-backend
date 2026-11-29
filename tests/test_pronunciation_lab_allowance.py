@@ -60,10 +60,10 @@ def test_the_allowance_reads_today_without_charging(client, monkeypatch):
     monkeypatch.setattr(main, "get_supabase", lambda: db)
     data = client.get("/api/pronunciation/allowance", headers={"Authorization": "Bearer x"}).json()
     assert {k: data[k] for k in ("limit", "used", "remaining")} == {"limit": 30, "used": 12, "remaining": 18}
-    assert data["resetsAt"].endswith("+00:00")
+    assert data["resetsAt"].endswith("+05:30")  # midnight India time (QUOTA_TZ)
     grants = [f for t, f in db.calls if t == "ai_usage_grants"][0]
     assert grants["user_id"] == "user-1" and grants["feature"] == "pronunciation_lab"
-    assert grants["grant_date"] == main.datetime.now(main.timezone.utc).date().isoformat()
+    assert grants["grant_date"] == main._quota_today()
 
 
 def test_the_allowance_is_503_without_quota_state(client, monkeypatch):

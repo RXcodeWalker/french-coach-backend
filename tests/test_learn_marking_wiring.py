@@ -604,10 +604,10 @@ def test_the_learn_allowance_reads_today_without_charging(e2e, monkeypatch, char
     monkeypatch.setattr(main, "get_supabase", lambda: db)
     data = e2e.get("/api/learn/allowance", headers={"Authorization": "Bearer x"}).json()
     assert {k: data[k] for k in ("limit", "used", "remaining")} == {"limit": 3, "used": 2, "remaining": 1}
-    assert data["resetsAt"].endswith("+00:00")
+    assert data["resetsAt"].endswith("+05:30")  # midnight India time (QUOTA_TZ)
     grants = [f for t, f in db.calls if t == "ai_usage_grants"][0]
     assert grants["user_id"] == "user-1" and grants["feature"] == "learn_answer"
-    assert grants["grant_date"] == main.datetime.now(main.timezone.utc).date().isoformat()
+    assert grants["grant_date"] == main._quota_today()
     assert charges == []
 
 

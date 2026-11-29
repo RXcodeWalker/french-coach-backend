@@ -128,7 +128,7 @@ def test_f_parts_only_the_parts_the_question_asks_for():
 
 
 def test_every_question_in_the_corpus_gets_a_consistent_ladder_set():
-    assert len(CORPUS) == 828
+    assert len(CORPUS) == 1534
     for question_id, demands in CORPUS.items():
         applies = ll.applicable_ladders(demands)
         assert applies[:2] == ("T", "L") and applies[-2:] == ("R", "A"), question_id

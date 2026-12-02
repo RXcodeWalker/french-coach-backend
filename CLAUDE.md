@@ -98,3 +98,9 @@ that references it. The main repo's git history is no safety net here.
   Daily Challenge bank (`daily_challenge_bank`, service-only, answer keys) is seeded by a migration GENERATED in the
   main repo (`npm run daily-challenge:seed -- <timestamp>`) — never hand-edit it. Cross-user reads (`get_my_league`,
   `daily_challenge_board`) are SECURITY DEFINER, scoped by `auth.uid()`, and return no user ids.
+- **Classe Live** (migration `20261202090000_classe_live.sql`; main repo `docs/systems/classe-live.md`; SQL spec
+  `supabase/tests/plain_pg/classe_live_test.sql`). The database runs the game: no client role has any privilege on
+  `live_games`/`live_players`/`live_answers`; players (anon, no account) act through `live_join`/`live_player_state`/`live_submit`
+  with a per-player secret (sha256 stored), hosts (any signed-in account) through `live_host_*` with the version they last saw.
+  The answer key never leaves before the reveal. Say-it marking is exact after `_live_norm` (main repo `norm.ts` is a port —
+  change both). `live_decks` is owner-only RLS.

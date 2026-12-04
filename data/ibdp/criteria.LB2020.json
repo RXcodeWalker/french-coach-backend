@@ -1146,5 +1146,94 @@
         "classification": "exact"
       }
     }
+  },
+  "oralFormat": {
+    "SL": {
+      "level": "SL",
+      "parts": [
+        {
+          "id": "preparation",
+          "name": "Supervised preparation time",
+          "what": "The student is shown two visual stimuli, each relating to a different theme from the course. Each visual stimulus must be labelled in the target language with the theme to which it relates. The student chooses one of the visual stimuli and prepares a presentation directly related to the stimulus. During this time, the student is allowed to make brief working notes.",
+          "timing": "15 minutes"
+        },
+        {
+          "id": "presentation",
+          "name": "Part 1: Presentation",
+          "what": "The student describes the visual stimulus and relates it to the relevant theme and the target culture(s).",
+          "timing": "3–4 minutes"
+        },
+        {
+          "id": "follow-up-discussion",
+          "name": "Part 2: Follow-up discussion",
+          "what": "The teacher engages the student on the theme presented in part 1, expanding on what the student has provided in the presentation.",
+          "timing": "4–5 minutes"
+        },
+        {
+          "id": "general-discussion",
+          "name": "Part 3: General discussion",
+          "what": "The teacher and student have a general discussion on at least one additional theme taken from the five themes around which the course is based.",
+          "timing": "5–6 minutes"
+        }
+      ],
+      "source": {
+        "kind": "guide",
+        "edition": "LB2020",
+        "page": 43,
+        "classification": "exact"
+      }
+    },
+    "HL": {
+      "level": "HL",
+      "parts": [
+        {
+          "id": "preparation",
+          "name": "Supervised preparation time",
+          "what": "The student is shown two extracts of up to approximately 300 words each: one from each of the two literary works studied during the course. The student chooses one of the extracts and prepares a presentation focused on the content of the extract. During this time, the student is allowed to make brief working notes.",
+          "timing": "20 minutes"
+        },
+        {
+          "id": "presentation",
+          "name": "Part 1: Presentation",
+          "what": "The student presents the extract. The student may place the extract in relation to the literary work, but must spend the majority of the presentation discussing the events, ideas and messages in the extract itself.",
+          "timing": "3–4 minutes"
+        },
+        {
+          "id": "follow-up-discussion",
+          "name": "Part 2: Follow-up discussion",
+          "what": "The teacher engages with the student on the content of the extract that the student has presented, expanding on observations that the student has provided in the presentation.",
+          "timing": "4–5 minutes"
+        },
+        {
+          "id": "general-discussion",
+          "name": "Part 3: General discussion",
+          "what": "The teacher and student have a general discussion using one or more of the five themes of the syllabus as a starting point.",
+          "timing": "5–6 minutes"
+        }
+      ],
+      "source": {
+        "kind": "guide",
+        "edition": "LB2020",
+        "page": 50,
+        "classification": "exact"
+      }
+    }
+  },
+  "literatureHL": {
+    "requirement": "the study of two literary works originally written in the target language is a requirement at HL in language B.",
+    "expectation": "HL students are expected to understand fundamental elements of the literary works studied, such as themes, plot and characters.",
+    "notLiteraryCriticism": "It must be emphasized that literary criticism is not an objective of the language B course; literary criticism lies within the remit of the DP studies in language and literature courses.",
+    "purpose": "In language acquisition courses, specifically language B HL, literature is intended as a stimulus for ideas to be explored, principally through oral assessment.",
+    "worksDefinition": "The term “literary works” refers to works of prose fiction, prose non-fiction, poetry and drama.",
+    "notTranslations": "Works in translation or “easy reader” versions of literary texts are not helpful for students to achieve the aims and objectives of the course and must be avoided.",
+    "notTooHard": "Literary works that feature a high degree of linguistic complexity, arcane language or an enigmatic subject matter are not appropriate in the DP language acquisition classroom context.",
+    "ioStimulus": "one of the literary texts studied during the course must serve as the stimulus for the individual oral assessment at HL.",
+    "source": {
+      "kind": "guide",
+      "edition": "LB2020",
+      "page": 22,
+      "pageEnd": 23,
+      "classification": "exact"
+    }
   }
 }

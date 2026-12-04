@@ -2,7 +2,7 @@
 and /api/ibdp/oral/feedback part=full (ADR 0020, amendment 2026-12-04).
 
 Offline: the chat client is a fake that answers the B1 judge and the A/B2/C judge differently, the
-quota calls are in-memory. Covers validation (422s, HL not supported), the Part 2 examiner (prompt,
+quota calls are in-memory. Covers validation (422s; a stimulus at HL is refused), the Part 2 examiner (prompt,
 fences, no theme moves, closing), Part 3 knowing the presentation's theme, the split judgement under
 one grant (released on any failure or when nothing is banded), the sourced B1 cultural-link
 guardrail, the marks gate for `oral_full_sl`, the prompt contents and the Groq 8,000-token worst cases.
@@ -205,7 +205,7 @@ def _whole(**over) -> str:
 # ═════════════════════════════════════════════════════════════════════════════
 
 @pytest.mark.parametrize("overrides, error", [
-    ({"level": "HL"}, "level_not_supported"),
+    ({"level": "HL"}, "stimulus_not_for_hl"),  # HL is on an extract (tests/test_ibdp_oral_hl.py)
     ({"stimulus": None}, "stimulus_required"),
     ({"presentation": None}, "stimulus_required"),
     ({"theme_id": "experiences"}, "theme_mismatch"),
@@ -428,7 +428,7 @@ def test_the_part3_drill_message_is_unchanged_without_a_stimulus():
 # ═════════════════════════════════════════════════════════════════════════════
 
 @pytest.mark.parametrize("overrides, error", [
-    ({"level": "HL"}, "level_not_supported"),
+    ({"level": "HL"}, "stimulus_not_for_hl"),  # HL is on an extract (tests/test_ibdp_oral_hl.py)
     ({"stimulus": None}, "stimulus_required"),
     ({"presentation": None}, "stimulus_required"),
     ({"transcript": [*TRANSCRIPT[:-1], {"speaker": "candidate", "text": P3_ANSWER_2}]}, "transcript_part_missing"),

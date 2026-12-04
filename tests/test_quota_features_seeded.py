@@ -78,6 +78,7 @@ def test_every_charged_feature_is_seeded():
     assert {"learn_transcribe", "exam_turn_transcribe", "junior_transcribe"} <= features
     assert {"learn_answer"} <= features
     assert {"native_voice", "pronunciation_lab"} <= features
+    assert {"ibdp_oral_turn", "ibdp_oral_feedback", "ibdp_oral_transcribe"} <= features
 
 
 def test_the_collector_sees_real_call_sites():

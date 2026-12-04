@@ -5332,6 +5332,8 @@ _TRANSCRIBE_QUOTA_FEATURE = {
     "exam_turn": "exam_turn_transcribe",
     # Junior track (junior-track §2): seeded by migration 20261014090000.
     "junior": "junior_transcribe",
+    # IB DP French B oral Part 3 drill: seeded by migration 20261203090000.
+    "ibdp_oral": "ibdp_oral_transcribe",
 }
 
 
@@ -6127,6 +6129,24 @@ from routers.native_voice import (
 
 app.include_router(_native_voice_router)
 _set_native_voice_rate_limiter(rate_limit, app)
+
+# ── IB DP French B oral Part 3 drill (main repo ADR 0019, ADR 0020) ─────────
+# AI examiner turns and criterion-band feedback. Descriptors come from the generated
+# data/ibdp/criteria.LB2020.json; marks stay null unless IBDP_CRITERION_MARKS is on AND a
+# calibration record passed (ADR 0020).
+from routers.ibdp_oral import (
+    configure as _configure_ibdp_oral,
+    router as _ibdp_oral_router,
+    set_rate_limiter as _set_ibdp_oral_rate_limiter,
+)
+
+_configure_ibdp_oral(
+    get_chat=lambda: get_groq(),
+    get_db=lambda: get_supabase(),
+    log_provider_failure=lambda provider, exc, **kw: _log_provider_failure(provider, exc, **kw),
+)
+app.include_router(_ibdp_oral_router)
+_set_ibdp_oral_rate_limiter(rate_limit, app)
 
 # ── Premium subscriptions (Stripe + Razorpay) ────────────────────────────────
 # Checkout / portal / status / webhook. Premium raises ai_quota_limits via

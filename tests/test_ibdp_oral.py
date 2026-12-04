@@ -700,6 +700,35 @@ def _tokens(*texts: str) -> int:
 
 
 @pytest.mark.parametrize("level", ["SL", "HL"])
+@pytest.mark.parametrize("line_chars", [1, 20, 60, 120, 200, 344, 600, 1000, 4000])
+def test_worst_case_judge_over_line_lengths(level, line_chars):
+    # Many short turns fill the cap tightest; the cap counts each line as sent (label and newline).
+    text = ("Je pense que la technologie change notre façon de vivre, parce qu’on passe trop de temps. " * 50)[:line_chars]
+    req = o.OralFeedbackRequest(
+        request_id="r", level=level, part="part3", edition="LB2020",
+        transcript=[o.OralFeedbackLine(speaker="examiner" if i % 2 == 0 else "candidate", text=text) for i in range(40)],
+        duration_sec=360, themes_covered=list(o.theme_names()),
+    )
+    lines, _ = o._judge_lines(req)
+    sent = [line for line in lines if not line.startswith("[the rest")]
+    assert sum(len(line) + 1 for line in sent) <= o.JUDGE_MAX_TRANSCRIPT_CHARS
+    judge = _tokens(o.judge_system_prompt(level), o.judge_user_message(req, o.measure_transcript(req)))
+    assert judge + o._max_tokens(o.JUDGE_ANSWER_TOKENS, o.JUDGE_REASONING_RESERVE) < 8000
+
+
+def test_the_judge_prompt_is_built_before_the_grant_is_taken(monkeypatch):
+    env = Env(monkeypatch, FakeChat(_judgement()))
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("prompt builder failed")
+
+    monkeypatch.setattr(o, "judge_user_message", boom)
+    with pytest.raises(RuntimeError):
+        env.feedback()
+    assert env.quota.calls == [] and env.chat.calls == []
+
+
+@pytest.mark.parametrize("level", ["SL", "HL"])
 def test_worst_case_requests_stay_under_groqs_limit(level):
     long = "Je pense que la technologie change notre façon de vivre, parce qu’on passe trop de temps sur les écrans. " * 20
     req = o.OralFeedbackRequest(

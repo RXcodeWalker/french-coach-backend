@@ -6130,8 +6130,8 @@ from routers.native_voice import (
 app.include_router(_native_voice_router)
 _set_native_voice_rate_limiter(rate_limit, app)
 
-# ── IB DP French B oral Part 3 drill (main repo ADR 0019, ADR 0020) ─────────
-# AI examiner turns and criterion-band feedback. Descriptors come from the generated
+# ── IB DP French B individual oral: Part 3 drill + SL simulator (ADR 0019, ADR 0020) ─
+# AI examiner turns (Parts 2 and 3) and criterion-band feedback (Part 3, full SL oral). Descriptors come from the generated
 # data/ibdp/criteria.LB2020.json; marks stay null unless IBDP_CRITERION_MARKS is on AND a
 # calibration record passed (ADR 0020).
 from routers.ibdp_oral import (

@@ -1114,5 +1114,37 @@
         "classification": "exact"
       }
     }
+  },
+  "presentationExpectations": {
+    "SL": {
+      "should": [
+        "provide a brief description of the visual stimulus",
+        "relate the visual stimulus to the relevant theme from the course",
+        "make clear links to the target culture(s)",
+        "express his or her opinions on the ideas implied in the visual stimulus."
+      ],
+      "culturalLinks": "Students who do not make clear links to the target culture(s) will not score full marks for Criterion B1.",
+      "warning": "The presentation must be spontaneous and relate specifically to the content of the visual stimulus provided; pre-learned presentations on generic aspects of a course theme that do not directly focus on the ideas in the visual stimulus provided will not score high marks.",
+      "source": {
+        "kind": "guide",
+        "edition": "LB2020",
+        "page": 44,
+        "classification": "exact"
+      }
+    },
+    "HL": {
+      "should": [
+        "summarise the extract",
+        "briefly relate the extract to the literary work as a whole",
+        "express his or her opinions on the characters, events, ideas and themes presented in the extract."
+      ],
+      "warning": "Pre-rehearsed presentations on generic aspects of a literary work or presentations in the style of a “book review” that do not directly focus on the content of the extract provided are not the objective of this exercise.",
+      "source": {
+        "kind": "guide",
+        "edition": "LB2020",
+        "page": 52,
+        "classification": "exact"
+      }
+    }
   }
 }

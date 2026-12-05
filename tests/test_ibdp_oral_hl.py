@@ -551,9 +551,9 @@ def test_new_hl_prompts_ban_marks_and_never_claim_an_official_result(prompt):
 
 
 # ── Groq's 8,000 tokens per request (backend CLAUDE.md) ──────────────────────
-# Conservative: 3.5 characters a token, every line as sent. Measured with o200k (routers/ibdp_oral.py
-# comments): HL Part 2 turn ≈ 5,940 (≈ 7,350 conservative), HL B1 ≈ 4,990 (≈ 5,980), HL A/B2/C ≈ 6,680
-# (≈ 7,880, many ~170-character candidate turns with short examiner turns).
+# Conservative: 3.5 characters a token plus one per line break, every line as sent. Measured with o200k
+# (routers/ibdp_oral.py comments): HL Part 2 turn ≈ 5,940, HL B1 ≈ 4,990, HL A/B2/C ≈ 6,680; the
+# conservative HL worst case is ≈ 7,940 (A/B2/C, many ~170-character candidate turns, short examiner turns).
 
 WORST_EXTRACT = o.OralExtract(work_title="é" * 120, author="é" * 80, text=LONG[:o.EXTRACT_MAX_CHARS])
 HL_LINE_LENGTHS = sorted({*LINE_LENGTHS, 5, 10, 150, 167, 180, 289})
@@ -623,3 +623,42 @@ def test_hl_b1_sends_the_whole_extract_and_presentation():
 def test_the_turn_history_cap_counts_lines_as_sent(line_chars):
     lines = o._history_lines(_hl_turn_worst("part2", line_chars))
     assert lines and sum(len(line) + 1 for line in lines) <= o.TURN_MAX_HISTORY_CHARS
+
+
+# Newline-heavy client text: every line break can cost a token of its own, so spoken text is sent on one
+# line and an extract keeps at most EXTRACT_MAX_LINE_BREAKS breaks (routers/ibdp_oral._fence).
+NL = "a\n" * 4000
+
+
+@pytest.mark.parametrize("level", ["SL", "HL"])
+def test_newline_heavy_text_stays_under_groqs_limit(level):
+    hl = level == "HL"
+    extract = o.OralExtract(work_title="t\n" * 60, author="a\n" * 40, text=NL[:o.EXTRACT_MAX_CHARS]) if hl else None
+    stimulus = None if hl else o.OralStimulus(theme_id="identities", description=NL[:500], place=NL[:80])
+    full = o.OralFeedbackRequest(
+        request_id="r", level=level, part="full", edition="LB2020",
+        transcript=[o.OralFeedbackLine(speaker="examiner" if i % 2 == 0 else "candidate", text=NL[:4000],
+                                       part="part2" if i < 40 else "part3") for i in range(o.FULL_MAX_TURNS)],
+        themes_covered=list(o.theme_names()), stimulus=stimulus, extract=extract,
+        presentation=NL[:o.PRESENTATION_MAX_CHARS], durations=o.OralDurations(),
+    )
+    part3 = full.model_copy(update={"part": "part3", "transcript": full.transcript[:o.PART3_MAX_TURNS],
+                                    "stimulus": None, "extract": None})
+    m, m3 = o.measure_full(full), o.measure_transcript(part3)
+    judge = o._max_tokens(o.JUDGE_ANSWER_TOKENS, o.JUDGE_REASONING_RESERVE)
+    calls = [
+        (o.b1_judge_system_prompt(level), o.b1_judge_user_message(full, m), o._max_tokens(o.B1_ANSWER_TOKENS, o.JUDGE_REASONING_RESERVE)),
+        (o.judge_system_prompt(level, "full"), o.full_judge_user_message(full, m), judge),
+        (o.judge_system_prompt(level), o.judge_user_message(part3, m3), judge),
+    ]
+    for part in ("part2", "part3"):
+        turn = o.OralTurnRequest(
+            turn_id="t", level=level, part=part, theme_id="identities", opening_question=NL[:400],
+            history=[o.OralTurnLine(speaker="candidate", text=NL[:4000]) for _ in range(200)],
+            candidate_transcript=NL[:8000], elapsed_sec=200, themes_covered=list(o.theme_names()),
+            stimulus=stimulus, extract=extract, presentation=NL[:o.PRESENTATION_MAX_CHARS],
+        )
+        calls.append((o.examiner_system_prompt(level, part), o.examiner_user_message(turn), o.groq_token_budget(o.TURN_ANSWER_TOKENS)))
+    for system, user, max_tokens in calls:
+        assert _tokens(system, user) + max_tokens < 8000, system[:60]
+    assert o.b1_judge_user_message(full, m).count("\n") < 30 + (o.EXTRACT_MAX_LINE_BREAKS if hl else 0)

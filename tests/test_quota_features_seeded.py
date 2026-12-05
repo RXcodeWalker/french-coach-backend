@@ -29,7 +29,7 @@ def _seeded_features() -> set[str]:
     for path in MIGRATIONS.glob("*.sql"):
         sql = path.read_text()
         for m in re.finditer(r"INSERT\s+INTO\s+public\.ai_quota_limits\s*\([^)]*\)\s*VALUES(.*?);", sql, re.I | re.S):
-            seeded |= set(re.findall(r"\(\s*'([a-z_]+)'\s*,\s*\d+\s*\)", m.group(1)))
+            seeded |= set(re.findall(r"\(\s*'([a-z0-9_]+)'\s*,\s*\d+\s*\)", m.group(1)))
     return seeded
 
 

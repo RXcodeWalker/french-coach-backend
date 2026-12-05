@@ -106,17 +106,23 @@ class FakeChat:
 class Quota:
     def __init__(self, deny: int | None = None):
         self.deny = deny
+        # `calls`/`released` record the request id (a feedback key is `<request_id>:<digest>`,
+        # routers/ibdp_oral.grant_key); `keys` records every key as sent.
         self.calls: list[tuple[str, str, str]] = []
         self.released: list[tuple[str, str, str]] = []
+        self.keys: list[str] = []
+        self.released_keys: list[str] = []
 
     async def consume(self, db, user_id, feature, key):
-        self.calls.append((user_id, feature, key))
+        self.calls.append((user_id, feature, key.split(":")[0]))
+        self.keys.append(key)
         if self.deny:
             raise QuotaDenied(status_code=self.deny, detail={"error": "daily_limit_reached"})
         return {"granted": True}
 
     async def release(self, db, user_id, feature, key):
-        self.released.append((user_id, feature, key))
+        self.released.append((user_id, feature, key.split(":")[0]))
+        self.released_keys.append(key)
 
 
 class Env:
@@ -536,6 +542,16 @@ def test_any_failed_judge_call_releases_the_one_grant(monkeypatch, fail):
     assert env.failures == [("ibdp-oral-sim-feedback", False)]
 
 
+def test_the_full_oral_grant_key_changes_with_the_content(monkeypatch):
+    env = Env(monkeypatch, FakeChat(_whole(), b1=_b1(), fail="all"))
+    env.feedback()
+    env.feedback()
+    env.feedback(presentation=PRESENTATION + " Merci.")
+    first, retry, changed = env.quota.keys
+    assert first == retry and first.startswith("sim-1:") and changed != first
+    assert env.quota.released_keys == env.quota.keys
+
+
 @pytest.mark.parametrize("chat", [
     lambda: FakeChat(_whole(), b1='["not", "an", "object"]'),
     lambda: FakeChat('{"coaching": "Bravo"}', b1=_b1()),
@@ -756,7 +772,9 @@ def test_new_prompts_ban_marks_and_never_claim_an_official_result(prompt):
 # Part 3 turn ≈ 4,210.
 
 def _tokens(*texts: str) -> int:
-    return int(sum(len(t) for t in texts) / 3.5) + 1
+    """Conservative: 3.5 characters a token, plus one token for every line break (a run of short lines
+    can cost a token per break on top of its characters)."""
+    return int(sum(len(t) for t in texts) / 3.5) + 1 + sum(t.count("\n") for t in texts)
 
 
 LONG = "Je pense que la technologie change notre façon de vivre, parce qu’on passe trop de temps sur les écrans. " * 80

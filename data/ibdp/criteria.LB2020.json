@@ -1235,5 +1235,272 @@
       "pageEnd": 23,
       "classification": "exact"
     }
+  },
+  "paper1Format": {
+    "SL": {
+      "id": "paper1",
+      "skill": "productive-writing",
+      "durationMinutes": 75,
+      "weightPercent": 25,
+      "maxMarks": 30,
+      "tasksOffered": 3,
+      "tasksAnswered": 1,
+      "eachTaskFromDifferentTheme": true,
+      "textTypeChoice": "from-examination-instructions",
+      "wordRange": {
+        "min": 250,
+        "max": 400
+      },
+      "wordRangeEnforcement": {
+        "kind": "unsourced",
+        "id": "examiner-instructions-2026"
+      },
+      "dictionariesAllowed": false,
+      "testsFactualKnowledge": false,
+      "source": {
+        "kind": "guide",
+        "edition": "LB2020",
+        "page": 29,
+        "pageEnd": 32,
+        "classification": "paraphrase"
+      }
+    },
+    "HL": {
+      "id": "paper1",
+      "skill": "productive-writing",
+      "durationMinutes": 90,
+      "weightPercent": 25,
+      "maxMarks": 30,
+      "tasksOffered": 3,
+      "tasksAnswered": 1,
+      "eachTaskFromDifferentTheme": true,
+      "textTypeChoice": "from-examination-instructions",
+      "wordRange": {
+        "min": 450,
+        "max": 600
+      },
+      "wordRangeEnforcement": {
+        "kind": "unsourced",
+        "id": "examiner-instructions-2026"
+      },
+      "dictionariesAllowed": false,
+      "testsFactualKnowledge": false,
+      "source": {
+        "kind": "guide",
+        "edition": "LB2020",
+        "page": 30,
+        "pageEnd": 36,
+        "classification": "paraphrase"
+      }
+    }
+  },
+  "paper1ContextNote": {
+    "text": "A response that ignores context, purpose and audience may receive marks of 0 for criteria B and C, even if the response has received a high mark for criterion A.",
+    "source": {
+      "kind": "guide",
+      "edition": "LB2020",
+      "page": 35,
+      "classification": "exact"
+    }
+  },
+  "concepts": [
+    {
+      "id": "audience",
+      "name": "Audience",
+      "understanding": "Students understand that language should be appropriate for the person(s) with whom one is communicating.",
+      "stimulusQuestions": [
+        "How can the perceived needs and interests, or previous knowledge, of the recipients of a text influence its production?",
+        "How would the language used in a given text need to change if the same basic message needed to be communicated to a different audience?"
+      ],
+      "source": {
+        "kind": "guide",
+        "edition": "LB2020",
+        "page": 24,
+        "classification": "exact"
+      }
+    },
+    {
+      "id": "context",
+      "name": "Context",
+      "understanding": "Students understand that language should be appropriate to the situation in which one is communicating.",
+      "stimulusQuestions": [
+        "How does the situation or setting influence the production or reception of a text?",
+        "How is the relationship between the producer and the recipient(s) of a text (or the relationship of interlocutors in a conversation) reflected in language use?"
+      ],
+      "source": {
+        "kind": "guide",
+        "edition": "LB2020",
+        "page": 24,
+        "classification": "exact"
+      }
+    },
+    {
+      "id": "purpose",
+      "name": "Purpose",
+      "understanding": "Students understand that language should be appropriate to achieve a desired intention, goal or result when communicating.",
+      "stimulusQuestions": [
+        "When I read or listen to a text, what helps me to understand the intention of the person who produced the text?",
+        "When I need to communicate for a specific reason, how do I plan my message and language use in order to achieve my goal?"
+      ],
+      "source": {
+        "kind": "guide",
+        "edition": "LB2020",
+        "page": 24,
+        "classification": "exact"
+      }
+    },
+    {
+      "id": "meaning",
+      "name": "Meaning",
+      "understanding": "Students understand that language is used in a range of ways to communicate a message.",
+      "stimulusQuestions": [
+        "How are literal and figurative (non-literal) language used by producers of texts to create desired effects?",
+        "What does the producer of a text do to make the message clear (or, on the contrary, to make it ambiguous) when there is no opportunity for the recipient(s) to reply to the text?"
+      ],
+      "source": {
+        "kind": "guide",
+        "edition": "LB2020",
+        "page": 24,
+        "classification": "exact"
+      }
+    },
+    {
+      "id": "variation",
+      "name": "Variation",
+      "understanding": "Students understand that differences exist within a given language, and that speakers of a given language are generally able to understand each other.",
+      "stimulusQuestions": [
+        "How or why does a language change over time, across geographical boundaries or from one social or cultural group to another?",
+        "What does it mean to say that aspects of a text are “lost in translation” from one language to another?"
+      ],
+      "source": {
+        "kind": "guide",
+        "edition": "LB2020",
+        "page": 24,
+        "classification": "exact"
+      }
+    }
+  ],
+  "conceptsInPaper1": {
+    "text": "students need to show, through their use of text type, register and style, that they understand the concepts of audience, context, purpose, meaning and variation, and can apply them to their written language.",
+    "source": {
+      "kind": "guide",
+      "edition": "LB2020",
+      "page": 31,
+      "classification": "exact"
+    }
+  },
+  "textCategories": [
+    {
+      "id": "personal",
+      "name": "Personal texts",
+      "description": [
+        "Personal texts are shared by the person creating the message and an audience who may be family members, friends or groups with a common interest; a personal text may also be directed to oneself.",
+        "Personal texts tend to be characterized by attention to the everyday interests or the affective needs of individuals rather than the analysis of information.",
+        "Personal texts have a variety of functions including, but not limited to, describing, narrating, entertaining, recommending and persuading.",
+        "The level of formality in the register of these texts will vary according to the linguistic and sociocultural norms of the target language."
+      ],
+      "examples": [
+        "Blog",
+        "Diary",
+        "Email",
+        "Personal letter",
+        "Social media posting/chat room"
+      ],
+      "source": {
+        "kind": "guide",
+        "edition": "LB2020",
+        "page": 21,
+        "pageEnd": 22,
+        "classification": "exact"
+      }
+    },
+    {
+      "id": "professional",
+      "name": "Professional texts",
+      "description": [
+        "Professional texts are created for an intended audience in contexts where no personal relationship is assumed between the producer of the text and the recipient(s); however, the producer of the text can assume that the recipient(s) will have an interest in receiving and understanding the message.",
+        "Professional texts tend to be characterized by attention to the cognitive needs of individuals, the transfer of knowledge and the logical presentation of information; these texts employ clear, factual language and a formal register.",
+        "Professional texts have a variety of functions including, but not limited to, informing, instructing, explaining, analysing, convincing, interpreting and evaluating."
+      ],
+      "examples": [
+        "Blog",
+        "Email",
+        "Essay",
+        "Formal letter",
+        "Proposal",
+        "Questionnaire",
+        "Report",
+        "Set of instructions",
+        "Survey"
+      ],
+      "source": {
+        "kind": "guide",
+        "edition": "LB2020",
+        "page": 21,
+        "pageEnd": 22,
+        "classification": "exact"
+      }
+    },
+    {
+      "id": "mass-media",
+      "name": "Mass media texts",
+      "description": [
+        "Mass media texts are created for distribution to a large audience that is targeted because of an interest that, at least initially, lies primarily with the producer of the text, since the person or entity responsible for a mass media text has no way of knowing exactly who will take the time and interest to understand the message or who will ignore it.",
+        "Mass media texts tend to be characterized by the need of the producer of the text to project authority, desirability or exclusivity, and the conscious choice of a particular medium or technology that is appropriate to reach the targeted audience.",
+        "The level of formality in the register of these texts will vary according to the linguistic and sociocultural norms of the target language."
+      ],
+      "examples": [
+        "Advertisement",
+        "Article (newspaper, magazine)",
+        "Blog",
+        "Brochure",
+        "Film",
+        "Interview",
+        "Leaflet",
+        "Literature",
+        "News report",
+        "Opinion column/editorial",
+        "Pamphlet",
+        "Podcast",
+        "Poster",
+        "Public commentary (editorial/readers’ letters)",
+        "Radio programme",
+        "Review",
+        "Speech",
+        "Travel guide",
+        "Web page"
+      ],
+      "source": {
+        "kind": "guide",
+        "edition": "LB2020",
+        "page": 21,
+        "pageEnd": 22,
+        "classification": "exact"
+      }
+    }
+  ],
+  "textTypesStatus": {
+    "notPrescriptive": "The categories are described below, and the table that follows provides examples of text types for each category. The examples shown are neither prescriptive nor exhaustive.",
+    "guidingPrinciple": "by focusing their attention on the ways in which good communicators consider the audience, context and purpose of what they want to say or write in the process of choosing and developing an appropriate text type to convey a message.",
+    "source": {
+      "kind": "guide",
+      "edition": "LB2020",
+      "page": 21,
+      "classification": "exact"
+    }
+  },
+  "examRules": {
+    "noDictionaries": "Students are not allowed to use dictionaries and other reference materials during the examinations for paper 1 and paper 2.",
+    "paper1NoFactualKnowledge": "Students’ factual knowledge of topics within the themes will not be tested; however, it can be used to support any ideas that the student wishes to communicate.",
+    "paper2TargetLanguage": "All audio and written passages are in the target language and all answers must be provided in the target language.",
+    "paper2Accents": "Linguistic variation and regional accents appearing in texts used for external assessment are intended to reflect this expectation while also being comprehensible to the students.",
+    "paper1HlDemand": "the nature of the tasks set will require more complex language and structures, as well as demanding higher-order thinking skills such as analysis, evaluation, synthesis and interpretation.",
+    "source": {
+      "kind": "guide",
+      "edition": "LB2020",
+      "page": 31,
+      "pageEnd": 36,
+      "classification": "exact"
+    }
   }
 }

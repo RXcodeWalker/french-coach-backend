@@ -7,7 +7,7 @@ full feedback).
   POST /api/ibdp/oral/feedback  criterion bands: part3 = the drill's A, B2, C (quota
                                 `ibdp_oral_feedback`); full = the simulator's A, B1, B2, C at SL or
                                 HL (quota `ibdp_oral_sim_feedback`, two judge calls, one grant);
-                                key = request_id
+                                key = request_id + ":" + a digest of the request (`grant_key`)
 
 Main repo: docs/systems/ibdp-french-b.md §7 (conduct), §8 (marking), §9 (honesty rules), §11 (HL
 extracts); ADR 0019 (IB is a separately sourced programme) and ADR 0020 (this marking pipeline and
@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import hashlib
 import json
 import logging
 import os
@@ -227,9 +228,25 @@ def _check_material(level: str, stimulus: Any, extract: Any) -> None:
         raise HTTPException(status_code=422, detail={"error": "extract_not_for_sl"})
 
 
-def _fence(text: str) -> str:
-    """Candidate/examiner text inside the prompt's data fence: it cannot close the fence."""
-    return text.replace("<", "‹").replace(">", "›").strip()
+# Line breaks kept inside a fenced block whose layout matters (an HL extract may be a poem); the rest
+# become spaces. Every line break can cost a token of its own, so a block of "a\n" lines would cost
+# about twice its length in characters / 3.5 (the 8,000-token rule, backend CLAUDE.md).
+EXTRACT_MAX_LINE_BREAKS = 80
+
+
+def _fence(text: str, line_breaks: int = 0) -> str:
+    """Client text inside the prompt's data fence: it cannot close the fence. Runs of whitespace become
+    one space; up to `line_breaks` line breaks are kept (runs of blank lines become one blank line),
+    later ones become spaces. Spoken text (transcripts) keeps none."""
+    text = text.replace("<", "‹").replace(">", "›").replace("\r\n", "\n").replace("\r", "\n")
+    if line_breaks <= 0:
+        return re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"[^\S\n]+", " ", text)
+    text = re.sub(r"\n{3,}", "\n\n", re.sub(r" ?\n ?", "\n", text)).strip()
+    lines = text.split("\n")
+    kept = "\n".join(lines[: line_breaks + 1])
+    rest = " ".join(line for line in lines[line_breaks + 1 :] if line)
+    return f"{kept} {rest}".strip() if rest else kept
 
 
 # ── Small language heuristic (app rule, not from the guide) ─────────────────
@@ -616,7 +633,7 @@ def _extract_block(extract: OralExtract) -> list[str]:
         f"work: {_fence(extract.work_title)}",
         f"author: {_fence(extract.author)}",
         "text:",
-        _fence(extract.text[:EXTRACT_MAX_CHARS]),
+        _fence(extract.text[:EXTRACT_MAX_CHARS], EXTRACT_MAX_LINE_BREAKS),
         "</extract>",
     ]
 
@@ -861,6 +878,15 @@ def _max_tokens(answer_tokens: int, reasoning_reserve: int | None) -> int:
     return answer_tokens + reasoning_reserve
 
 
+def grant_key(req: BaseModel, ignore: frozenset[str] = frozenset()) -> str:
+    """A feedback grant's idempotency key: `request_id` plus a digest of everything else in the request
+    except `ignore` (a clock the client keeps running between a lost response and its retry).
+    A retry of the same request replays its grant; new content under a reused id is a new charge."""
+    payload = json.dumps(req.model_dump(mode="json", exclude={"request_id", *ignore}), sort_keys=True, ensure_ascii=False,
+                         separators=(",", ":"))
+    return f"{req.request_id}:{hashlib.sha256(payload.encode('utf-8')).hexdigest()[:16]}"
+
+
 def _verify(authorization: str | None) -> str:
     return str(verify_supabase_jwt(authorization).get("sub") or "")
 
@@ -982,10 +1008,16 @@ MIN_PRESENTATION_WORDS = 40
 #            tightest), measured with o200k: system ~2,270 + user ~1,810 + max_tokens 2,324 ≈ 6,400
 #            tokens (≈ 7,750 at 3.5 characters a token) < 8,000. HL (longer A descriptors, the
 #            work's title and author in the transcript): system ~2,290 + user ~2,070 + max_tokens
-#            2,324 ≈ 6,680 tokens (≈ 7,880 at 3.5 characters a token) < 8,000.
-# tests/test_ibdp_oral_sim.py pins the conservative figures.
+#            2,324 ≈ 6,680 tokens (≈ 7,880 at 3.5 characters a token) < 8,000. Counting one more token
+#            per line break (system prompt included), with each part's cap charging LINE_BREAK_CHARS a
+#            line, the HL worst case is ≈ 7,940.
+# Client text is sent on one line (`_fence`), except an HL extract (≤ EXTRACT_MAX_LINE_BREAKS breaks).
+# tests/test_ibdp_oral_sim.py and tests/test_ibdp_oral_hl.py pin the conservative figures.
 JUDGE_FULL_PRESENTATION_CHARS = 2000
 JUDGE_FULL_PART_CHARS = {"part2": 2200, "part3": 2600}
+# A line break can cost a token of its own on top of the line's characters: the per-part caps charge
+# each line this many characters more (≈ one token at 3.5 characters a token).
+LINE_BREAK_CHARS = 4
 B1_ANSWER_TOKENS = 700
 
 # Words a learner-facing text field must not contain (ibdp §8, §9; ADR 0005's stance, ADR 0020's gate).
@@ -993,11 +1025,21 @@ _NUMBER_WORDS = (
     "zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
     "zéro|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze"
 )
+# "one"/"un"/"une" are left out where a count would read as an article ("develop one point", "un point
+# important").
+_COUNT_WORDS = "zero|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|zéro|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze"
+# "mark", "point" and "note" are banned only where they are a mark (next to a number; full, lost,
+# earned; "ta note"), so "develop each point", « points de vue », « notes » and "question marks" survive.
 _BANNED_TEXT = re.compile(
-    r"\bgrades?\b|\bgraded\b|\bscor(e|es|ed|ing)\b|\bmarks?\b|\bpoints?\b|\bbands?\b|\blevel\s*\d"
+    r"\bgrades?\b|\bgraded\b|\bscor(e|es|ed|ing)\b|\bbands?\b|\blevel\s*\d"
     r"|\d+\s*/\s*\d+|\d+\s*[–-]\s*\d+|\bout of \d+|\bofficial\b|\bIB[- ]approved\b|\bpredict"
     r"|\b(?:level|band|get|got|gets|getting|obtiens|obtiendrais|aurais|auras)\s+(?:\d+|" + _NUMBER_WORDS + r")\b"
-    r"|\bnotes?\b|\bbarème\b",
+    r"|\d+\s*(?:marks?|points?|pts?|notes?)\b|\b(?:" + _COUNT_WORDS + r")\s+(?:marks?|points?)\b"
+    r"|\b(?:full|top|maximum|max|extra|bonus|more|fewer|your)\s+marks?\b|\b(?:full|maximum|bonus)\s+points?\b"
+    r"|\b(?:earn\w*|gain\w*|lose|loses|losing|lost|win|wins|winning|won|cost\w*|award\w*|deduct\w*)\s+(?:\w+\s+){0,2}(?:marks?|points?)\b"
+    r"|\bmarks?\s+(?:of|for)\s+(?:\d+|" + _COUNT_WORDS + r")\b"
+    r"|\bnotes?\s+(?:serait|sera|est|était|de|:|finale)?\s*(?:\d+|" + _COUNT_WORDS + r")\b"
+    r"|\b(?:ta|ma|sa|votre|ta\s+bonne|une\s+bonne|une\s+mauvaise)\s+note\b|\bbarème\b",
     re.I,
 )
 
@@ -1027,8 +1069,8 @@ obviously misrecognised and the intended French word is clear, do not count it a
 only when that is true of what the candidate said. If there is too little to judge a criterion, set \
 "insufficient_evidence": true and "band_index": null instead.
 8. Evidence: for each criterion give 1 to 3 quotes copied EXACTLY, character for character, from \
-the candidate's turns (a few words up to one sentence), each with a short reason in English tied to \
-the descriptor. Never quote the examiner; never correct or paraphrase inside a quote.
+the candidate's turns (at least three consecutive words, up to one sentence; for a short answer or \
+phrase, include the words around it), each with a short reason in English tied to the descriptor. Never quote the examiner; never correct or paraphrase inside a quote.
 9. "placement": "upper" when the performance is close to the band above, "lower" when it is close \
 to the band below, "middle" when it sits squarely within the band (the guide's rule for choosing \
 within a band).
@@ -1138,13 +1180,15 @@ pauses, hesitations and self-corrections are not faults.
 4. "The target culture(s)" are the cultures of French-speaking countries and communities. In \
 "cultural_link", set "present": true only if the candidate makes a clear link between the ideas of \
 the stimulus and a francophone culture, and copy in "quote" the candidate's exact words that make \
-that link (one sentence at most). Otherwise set "present": false and "quote": null.
+that link (at least three consecutive words, one sentence at most). Otherwise set "present": false \
+and "quote": null.
 5. Band 0 means the presentation does not reach a standard described by the descriptors of band 1; \
 use it only when that is true. If there is too little to judge, set "insufficient_evidence": true \
 and "band_index": null instead.
-6. Evidence: give 1 to 3 quotes copied EXACTLY, character for character, from the presentation (a \
-few words up to one sentence), each with a short reason in English tied to the descriptor. Never \
-correct or paraphrase inside a quote.
+6. Evidence: give 1 to 3 quotes copied EXACTLY, character for character, from the presentation (at \
+least three consecutive words, up to one sentence; for a short phrase, include the words around \
+it), each with a short reason in English tied to the descriptor. Never correct or paraphrase inside \
+a quote.
 7. "placement": "upper" when the presentation is close to the band above, "lower" when it is close \
 to the band below, "middle" when it sits squarely within the band (the guide's rule for choosing \
 within a band).
@@ -1207,8 +1251,9 @@ extract.
 5. Band 0 means the presentation does not reach a standard described by the descriptors of band 1; \
 use it only when that is true. If there is too little to judge, set "insufficient_evidence": true \
 and "band_index": null instead.
-6. Evidence: give 1 to 3 quotes copied EXACTLY, character for character, from <presentation> (a few \
-words up to one sentence), each with a short reason in English tied to the descriptor. Quote the \
+6. Evidence: give 1 to 3 quotes copied EXACTLY, character for character, from <presentation> (at least \
+three consecutive words, up to one sentence; for a short phrase, include the words around it), each \
+with a short reason in English tied to the descriptor. Quote the \
 candidate, never <extract>. Never correct or paraphrase inside a quote.
 7. "placement": "upper" when the presentation is close to the band above, "lower" when it is close \
 to the band below, "middle" when it sits squarely within the band (the guide's rule for choosing \
@@ -1366,10 +1411,13 @@ def _full_judge_lines(req: OralFeedbackRequest) -> tuple[list[str], list[str], l
             cap = JUDGE_CANDIDATE_TURN_CHARS if t.speaker == "candidate" else JUDGE_EXAMINER_TURN_CHARS
             text = _fence(t.text[:cap]) or "(silence)"
             line = f"{'EXAMINER' if t.speaker == 'examiner' else 'CANDIDATE'}: {text}"
-            if total + len(line) + 1 > JUDGE_FULL_PART_CHARS[part]:  # label and newline count
+            # Label and newline count, and each line is also charged LINE_BREAK_CHARS for the token its
+            # line break may cost, so many short turns cannot carry more than a few long ones.
+            cost = len(line) + 1 + LINE_BREAK_CHARS
+            if total + cost > JUDGE_FULL_PART_CHARS[part]:
                 lines.append("[the rest of this part was cut for length]")
                 break
-            total += len(line) + 1
+            total += cost
             lines.append(line)
             if t.speaker == "candidate":
                 candidate.append(text)
@@ -1668,7 +1716,8 @@ async def ibdp_oral_feedback(request: Request, req: OralFeedbackRequest, authori
     _, candidate_turns = _judge_lines(req)
     system, user = judge_system_prompt(req.level), judge_user_message(req, measures)
     db = _get_db()
-    await consume_ai_quota_or_503(db, user_id, "ibdp_oral_feedback", req.request_id)
+    key = grant_key(req)
+    await consume_ai_quota_or_503(db, user_id, "ibdp_oral_feedback", key)
     try:
         data, resp = await _chat_json(
             chat, system, user, JUDGE_ANSWER_TOKENS, 0.2, reasoning_reserve=JUDGE_REASONING_RESERVE,
@@ -1676,14 +1725,14 @@ async def ibdp_oral_feedback(request: Request, req: OralFeedbackRequest, authori
         if not isinstance(data, dict) or not isinstance(data.get("criteria"), list):
             raise ValueError("judgement has no criteria list")
     except Exception as exc:  # noqa: BLE001
-        await release_ai_quota_grant(db, user_id, FEEDBACK_FEATURE, req.request_id)
+        await release_ai_quota_grant(db, user_id, FEEDBACK_FEATURE, key)
         _log_failure("ibdp-oral-feedback", exc, report=False)
         raise HTTPException(status_code=502, detail={"error": "ibdp_feedback_failed"}) from exc
 
     criteria, applied = apply_guardrails(req.level, data["criteria"], candidate_turns, measures)
     if all(c["status"] == "insufficient_evidence" for c in criteria):
         # Nothing usable came back: the learner gets no band, so the feedback is not charged.
-        await release_ai_quota_grant(db, user_id, FEEDBACK_FEATURE, req.request_id)
+        await release_ai_quota_grant(db, user_id, FEEDBACK_FEATURE, key)
     marks = released_marks(req.level, criteria) if marks_released("oral_part3", req.level) else None
     return {
         **base,
@@ -1757,7 +1806,8 @@ async def _full_feedback(req: OralFeedbackRequest, user_id: str) -> dict[str, An
         requests["whole"] = (judge_system_prompt(level, "full"), full_judge_user_message(req, measures), JUDGE_ANSWER_TOKENS)
 
     db = _get_db()
-    await consume_ai_quota_or_503(db, user_id, "ibdp_oral_sim_feedback", req.request_id)
+    key = grant_key(req)
+    await consume_ai_quota_or_503(db, user_id, "ibdp_oral_sim_feedback", key)
     outcomes = await asyncio.gather(
         *(_chat_json(chat, system, user, tokens, 0.2, reasoning_reserve=JUDGE_REASONING_RESERVE)
           for system, user, tokens in requests.values()),
@@ -1772,7 +1822,7 @@ async def _full_feedback(req: OralFeedbackRequest, user_id: str) -> dict[str, An
     ):
         failure = ValueError("judgement has no criteria list")
     if failure is not None:
-        await release_ai_quota_grant(db, user_id, SIM_FEEDBACK_FEATURE, req.request_id)
+        await release_ai_quota_grant(db, user_id, SIM_FEEDBACK_FEATURE, key)
         _log_failure("ibdp-oral-sim-feedback", failure, report=False)
         raise HTTPException(status_code=502, detail={"error": "ibdp_feedback_failed"}) from failure
 
@@ -1797,7 +1847,7 @@ async def _full_feedback(req: OralFeedbackRequest, user_id: str) -> dict[str, An
     criteria = [by_id.get(cid) or _insufficient(cid) for cid in FULL_CRITERIA]
     if all(c["status"] == "insufficient_evidence" for c in criteria):
         # Nothing usable came back: the learner gets no band, so the feedback is not charged.
-        await release_ai_quota_grant(db, user_id, SIM_FEEDBACK_FEATURE, req.request_id)
+        await release_ai_quota_grant(db, user_id, SIM_FEEDBACK_FEATURE, key)
     # Each level is its own component with its own calibration record (ADR 0020 amendments).
     component = "oral_full_hl" if level == "HL" else "oral_full_sl"
     marks = released_marks(level, criteria, FULL_CRITERIA) if marks_released(component, level) else None

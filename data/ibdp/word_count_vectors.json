@@ -1,0 +1,132 @@
+[
+  {
+    "text": "",
+    "words": 0,
+    "note": "empty"
+  },
+  {
+    "text": "   \n\t  ",
+    "words": 0,
+    "note": "whitespace only"
+  },
+  {
+    "text": "Bonjour",
+    "words": 1,
+    "note": "one word"
+  },
+  {
+    "text": "Je pense que c’est vrai.",
+    "words": 5,
+    "note": "typographic apostrophe elision"
+  },
+  {
+    "text": "J'aime l'école et qu'il vienne.",
+    "words": 5,
+    "note": "ASCII apostrophe elisions"
+  },
+  {
+    "text": "C’est-à-dire peut-être aujourd’hui.",
+    "words": 3,
+    "note": "hyphenated compounds"
+  },
+  {
+    "text": "Il a 42 ans et 3 sœurs.",
+    "words": 5,
+    "note": "bare numbers are not words"
+  },
+  {
+    "text": "Une hausse de 15 % en 2024 !",
+    "words": 4,
+    "note": "percent and punctuation tokens"
+  },
+  {
+    "text": "Paris — la ville lumière — attire.",
+    "words": 5,
+    "note": "em dashes as tokens"
+  },
+  {
+    "text": "Un appartement de 50 m² et ½ jardin.",
+    "words": 6,
+    "note": "superscript and fraction"
+  },
+  {
+    "text": "m² ½ ² 3e 1er",
+    "words": 3,
+    "note": "tokens mixing digits and letters"
+  },
+  {
+    "text": "﻿Bonjour﻿à﻿tous",
+    "words": 3,
+    "note": "U+FEFF splits in JS"
+  },
+  {
+    "text": "Bonjour à tous",
+    "words": 3,
+    "note": "no-break space"
+  },
+  {
+    "text": "Prix : 20 €",
+    "words": 1,
+    "note": "narrow no-break space"
+  },
+  {
+    "text": "Super 😀 journée 🎉🎉",
+    "words": 2,
+    "note": "emoji are not words"
+  },
+  {
+    "text": "😀bonjour",
+    "words": 1,
+    "note": "emoji glued to a word"
+  },
+  {
+    "text": "Ligne un\nLigne deux\r\n\r\nLigne trois",
+    "words": 6,
+    "note": "line breaks"
+  },
+  {
+    "text": "« Bonjour », dit-il.",
+    "words": 2,
+    "note": "French quotes"
+  },
+  {
+    "text": "... !!! ??? ;;;",
+    "words": 0,
+    "note": "punctuation only"
+  },
+  {
+    "text": "mot​mot",
+    "words": 1,
+    "note": "zero-width space does not split"
+  },
+  {
+    "text": "un deux trois",
+    "words": 3,
+    "note": "line and paragraph separators split"
+  },
+  {
+    "text": "Ⅻ siècle",
+    "words": 1,
+    "note": "Roman numeral letter-number is not a letter"
+  },
+  {
+    "text": "ÉCOLE élève Œuvre",
+    "words": 3,
+    "note": "capitals and ligatures"
+  },
+  {
+    "text": "Δ Ω 東京",
+    "words": 3,
+    "note": "other scripts are letters"
+  },
+  {
+    "text": "un\u001fdeux",
+    "words": 1,
+    "note": "U+001F does not split in JS"
+  },
+  {
+    "text": "undeux",
+    "words": 1,
+    "note": "U+0085 does not split in JS"
+  }
+]

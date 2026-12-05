@@ -6148,6 +6148,22 @@ _configure_ibdp_oral(
 app.include_router(_ibdp_oral_router)
 _set_ibdp_oral_rate_limiter(rate_limit, app)
 
+# ── IB DP French B Paper 1 writing studio (ADR 0020, amendment 2026-12-05) ───
+# Task fit + criterion-band feedback (A, B, C) on one typed response; same export, same marks gate.
+from routers.ibdp_writing import (
+    configure as _configure_ibdp_writing,
+    router as _ibdp_writing_router,
+    set_rate_limiter as _set_ibdp_writing_rate_limiter,
+)
+
+_configure_ibdp_writing(
+    get_chat=lambda: get_groq(),
+    get_db=lambda: get_supabase(),
+    log_provider_failure=lambda provider, exc, **kw: _log_provider_failure(provider, exc, **kw),
+)
+app.include_router(_ibdp_writing_router)
+_set_ibdp_writing_rate_limiter(rate_limit, app)
+
 # ── Premium subscriptions (Stripe + Razorpay) ────────────────────────────────
 # Checkout / portal / status / webhook. Premium raises ai_quota_limits via
 # premium_daily_limit (migrations 20261104230000, 20261105090000); each provider

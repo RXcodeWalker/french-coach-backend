@@ -71,17 +71,23 @@ class FakeChat:
 class Quota:
     def __init__(self, deny: int | None = None):
         self.deny = deny
+        # `calls`/`released` record the request id (a feedback key is `<request_id>:<digest>`,
+        # routers/ibdp_oral.grant_key); `keys` records every key as sent.
         self.calls: list[tuple[str, str, str]] = []
         self.released: list[tuple[str, str, str]] = []
+        self.keys: list[str] = []
+        self.released_keys: list[str] = []
 
     async def consume(self, db, user_id, feature, key):
-        self.calls.append((user_id, feature, key))
+        self.calls.append((user_id, feature, key.split(":")[0]))
+        self.keys.append(key)
         if self.deny:
             raise QuotaDenied(status_code=self.deny, detail={"error": "daily_limit_reached"})
         return {"granted": True}
 
     async def release(self, db, user_id, feature, key):
-        self.released.append((user_id, feature, key))
+        self.released.append((user_id, feature, key.split(":")[0]))
+        self.released_keys.append(key)
 
 
 class Env:
@@ -451,6 +457,17 @@ def test_feedback_provider_failure_releases_and_is_a_502(monkeypatch):
     assert env.failures == [("ibdp-oral-feedback", False)]  # the 5xx is what Sentry reports
 
 
+def test_the_grant_key_is_the_request_id_plus_a_digest_of_the_content(monkeypatch):
+    env = Env(monkeypatch, FakeChat(fail=True))
+    env.feedback()
+    env.feedback()  # a retry of the same request replays its grant
+    env.feedback(duration_sec=300)  # new content under the same id is a new charge
+    first, retry, changed = env.quota.keys
+    assert first == retry and first.startswith("req-1:") and len(first) == len("req-1:") + 16
+    assert changed != first and changed.startswith("req-1:")
+    assert env.quota.released_keys == env.quota.keys  # each release names the key it consumed
+
+
 def test_feedback_without_a_criteria_list_is_a_failure(monkeypatch):
     env = Env(monkeypatch, FakeChat('{"coaching": "Bravo"}'))
     assert env.feedback().status_code == 502
@@ -545,9 +562,33 @@ def test_verbatim_quotes_must_sit_in_one_candidate_turn():
     "Selon le barème, c’est bien.",
     "Tu aurais douze.",
     "That earns you a point.",
+    "You would lose marks here.",
+    "This deserves full marks.",
+    "That is worth 6 points.",
+    "Tu gagnes deux points.",
+    "Une note de 15, bravo.",
+    "Ta note est bonne.",
+    "A mark of eight.",
+    "Three marks for this.",
+    "Your mark is high.",
 ])
 def test_each_mark_claim_is_dropped(sentence):
     assert o._clean_text(f"Good range of tenses. {sentence} Keep going.", 900) == "Good range of tenses. Keep going.", sentence
+
+
+@pytest.mark.parametrize("sentence", [
+    "Develop each point with an example.",
+    "Donne des points de vue différents, par exemple « D’un autre côté… ».",
+    "Your points are clear.",
+    "Make one point per paragraph.",
+    "Il manque un point important.",
+    "Prends des notes sur un sujet.",
+    "Les notes chiffrées ne comptent pas ici.",
+    "Use quotation marks around titles.",
+])
+def test_ordinary_coaching_words_survive(sentence):
+    # "point", "note" and "mark" are banned only next to a number or as a mark (full, lost, earned, "ta note").
+    assert o._clean_text(f"Good range of tenses. {sentence}", 900) == f"Good range of tenses. {sentence}", sentence
 
 
 def test_learner_text_never_carries_a_mark_or_grade():
@@ -696,7 +737,9 @@ def test_the_judge_has_its_own_reasoning_reserve(monkeypatch):
 # Counted at a conservative 3.5 characters a token (o200k reads this French at ~4.4).
 
 def _tokens(*texts: str) -> int:
-    return int(sum(len(t) for t in texts) / 3.5) + 1
+    """Conservative: 3.5 characters a token, plus one token for every line break (a run of short lines
+    can cost a token per break on top of its characters)."""
+    return int(sum(len(t) for t in texts) / 3.5) + 1 + sum(t.count("\n") for t in texts)
 
 
 @pytest.mark.parametrize("level", ["SL", "HL"])
